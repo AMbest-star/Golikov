@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивный Глоссарий — КСК</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Consolas', monospace, sans-serif; }
+        body { background-color: #0b0f19; color: #c3c9db; padding: 2rem 1rem; }
+        .wrapper { max-width: 1100px; margin: 0 auto; }
+        .cyber-header { border-left: 4px solid #00f2fe; padding-left: 1.5rem; margin-bottom: 2rem; }
+        .cyber-header h1 { color: #fff; font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px; }
+        .cyber-header p { color: #64748b; margin-top: 0.5rem; font-size: 0.9rem; }
+        .stats-panel { display: inline-flex; gap: 1rem; background: #141b2d; padding: 0.5rem 1rem; border-radius: 6px; margin-top: 1rem; border: 1px solid #1e293b; font-size: 0.8rem; }
+        .stat-item span { color: #00f2fe; font-weight: bold; }
+        .filter-section { background: #111827; border: 1px solid #1f2937; padding: 1.2rem; border-radius: 12px; margin-bottom: 2rem; }
+        .search-wrapper input { width: 100%; padding: 0.8rem; background: #070a13; border: 1px solid #374151; border-radius: 8px; color: #fff; font-size: 1rem; }
+        .search-wrapper input:focus { outline: none; border-color: #9d4edd; }
+        .category-tabs { display: flex; gap: 0.5rem; margin-top: 1rem; }
+        .btn-mode { padding: 0.5rem 1rem; background: transparent; border: 1px solid #374151; color: #9ca3af; cursor: pointer; border-radius: 6px; font-size: 0.85rem; }
+        .btn-mode.active { background: #9d4edd; color: #fff; border-color: #9d4edd; }
+        .alphabet-nav { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 1rem; padding-top: 0.8rem; border-top: 1px dashed #1f2937; }
+        .letter-btn { background: #1c2333; border: none; color: #9ca3af; padding: 0.3rem 0.5rem; border-radius: 4px; font-size: 0.75rem; }
+        .glossary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+        .cyber-card { background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 1.2rem; position: relative; }
+        .cyber-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: #00f2fe; }
+        .cyber-card.slang-card::before { background: #9d4edd; }
+        .card-header { display: flex; justify-content: space-between; margin-bottom: 0.5rem; }
+        .term-title { color: #fff; font-weight: bold; font-size: 1.1rem; }
+        .tag { font-size: 0.65rem; padding: 0.1rem 0.4rem; border-radius: 4px; }
+        .tag-tech { background: rgba(0, 242, 254, 0.1); color: #00f2fe; }
+        .tag-slang { background: rgba(157, 78, 221, 0.1); color: #b5179e; }
+        .term-desc { font-size: 0.85rem; color: #9cb3c9; line-height: 1.5; }
+        .empty-state { grid-column: 1 / -1; text-align: center; padding: 3rem; color: #4b5563; display: none; }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <header class="cyber-header">
+        <h1>Глоссарий КСК</h1>
+        <p>Вычислительные машины, комплексы, системы и сети</p>
+        <div class="stats-panel">
+            <div class="stat-item">Всего: <span id="cntAll">80</span></div>
+            <div class="stat-item">Профи: <span id="cntTech">40</span></div>
+            <div class="stat-item">Сленг: <span id="cntSlang">40</span></div>
+        </div>
+    </header>
+    <section class="filter-section">
+        <div class="search-wrapper"><input type="text" id="termSearch" placeholder="Поиск по базе данных..."></div>
+        <div class="category-tabs">
+            <button class="btn-mode active" onclick="changeMode('all', this)">[ВСЕ]</button>
+            <button class="btn-mode" onclick="changeMode('tech', this)">[ПРОФИ]</button>
+            <button class="btn-mode" onclick="changeMode('slang', this)">[СЛЕНГ]</button>
+        </div>
+        <div class="alphabet-nav" id="alphabetBar"></div>
+    </section>
+    <main class="glossary-grid" id="glossaryGrid"></main>
+    <div class="empty-state" id="emptyState">Ничего не найдено.</div>
+</div>
+<script>
+  const dataset = [
+{t:"Архитектура ЭВМ",d:"Концептуальная структура компьютера, определяющая принцип действия и связи узлов.",c:"tech"},
+{t:"Микроконтроллер",d:"Микросхема для управления электронными устройствами, содержащая процессор и память.",c:"tech"},
+{t:"Прерывание (IRQ)",d:"Сигнал, заставляющий процессор временно приостановить текущий код.",c:"tech"},
+{t:"Шина данных",d:"Интерфейс, используемый для переноса информации между элементами системы.",c:"tech"},
+{t:"ПЛИС (FPGA)",d:"Программируемая логическая интегральная схема, конфигурируемая на аппаратном уровне.",c:"tech"},
+{t:"АЛУ",d:"Компонент процессора, выполняющий арифметические и логические преобразования.",c:"tech"},
+{t:"Кэш-память",d:"Сверхбыстрая память для уменьшения времени доступа к данным.",c:"tech"},
+{t:"Тактовый генератор",d:"Устройство, формирующее импульсы для синхронизации узлов.",c:"tech"},
+{t:"DMA",d:"Режим обмена данными между периферией и памятью без участия процессора.",c:"tech"},
+{t:"Контроллер",d:"Специализированная микросхема, управляющая работой периферии.",c:"tech"},
+{t:"Регистр процессора",d:"Сверхбыстрая ячейка памяти внутри процессора для временного хранения данных.",c:"tech"},
+{t:"Аппаратный интерфейс",d:"Стандартизированный на физическом уровне набор соединений и сигналов.",c:"tech"},
+{t:"Осциллограф",d:"Прибор для наблюдения и анализа параметров электрических сигналов.",c:"tech"},
+{t:"Логический анализатор",d:"Прибор, фиксирующий последовательности цифровых сигналов по множеству каналов.",c:"tech"},
+{t:"Стековый кадр",d:"Область памяти в стеке, выделяемая при вызове функции.",c:"tech"},
+{t:"BIOS / UEFI",d:"Встроенное ПО, инициализирующее аппаратные компоненты при включении.",c:"tech"},
+{t:"Драйвер",d:"Программный модуль, обеспечивающий взаимодействие ОС с оборудованием.",c:"tech"},
+{t:"Ядро ОС",d:"Центральная часть операционной системы, управляющая ресурсами.",c:"tech"},
+{t:"Чипсет",d:"Набор микросхем на плате, координирующий взаимодействие компонентов.",c:"tech"},
+{t:"Энергонезависимая память",d:"Тип памяти, сохраняющей данные при отсутствии питания.",c:"tech"},
+{t:"RAID-массив",d:"Технология объединения дисков для повышения надежности или скорости.",c:"tech"},
+{t:"Сетевой коммутатор",d:"Устройство для соединения узлов сети в пределах одного сегмента.",c:"tech"},
+{t:"Маршрутизатор",d:"Сетевое устройство для пересылки пакетов между разными сетями.",c:"tech"},
+{t:"Конвейер процессора",d:"Принцип выполнения команд процессором с разбитием на этапы.",c:"tech"},
+{t:"Ассемблер",d:"Язык программирования низкого уровня, соответствующий машинным командам.",c:"tech"},
+{t:"ШИМ",d:"Метод управления мощностью путем изменения длительности импульсов.",c:"tech"},
+{t:"Интерфейс RS-232",d:"Стандарт последовательной физической магистрали передачи данных.",c:"tech"},
+{t:"Протокол передачи данных",d:"Набор соглашений и правил, определяющий порядок обмена данными.",c:"tech"},
+{t:"Виртуализация",d:"Изоляция вычислительных ресурсов программным путем.",c:"tech"},
+{t:"Кросс-компиляция",d:"Процесс создания кода на одной платформе для запуска на другой.",c:"tech"},
+{t:"Многопоточность",d:"Свойство системы выполнять несколько потоков в рамках процесса.",c:"tech"},
+{t:"Периферийное устройство",d:"Аппаратный компонент системы вне ядра (ввод/вывод).",c:"tech"},
+{t:"АЦП",d:"Устройство, трансформирующее аналоговый сигнал в цифровой код.",c:"tech"},
+{t:"ЦАП",d:"Устройство для преобразования цифрового кода в аналоговый сигнал.",c:"tech"},
+{t:"Джиттер",d:"Нежелательные фазовые отклонения цифрового сигнала.",c:"tech"},
+{t:"Топология сети",d:"Геометрическая или логическая конфигурация связей в сети.",c:"tech"},
+{t:"Пропускная способность",d:"Максимальный объем данных, передаваемый через канал за единицу времени.",c:"tech"},
+{t:"Сторожевой таймер",d:"Аппаратный таймер, перезагружающий систему при зависании.",c:"tech"},
+{t:"Шлюз",d:"Сетевой узел, преобразующий протоколы между разными архитектурами.",c:"tech"},
+{t:"Embedded-система",d:"Специализированная встроенная система управления в целевом устройстве.",c:"tech"},
+{t:"Железо",d:"Физические комплектующие, аппаратная часть компьютера.",c:"slang"},
+{t:"Камень",d:"Центральный процессор (CPU) вычислительной машины.",c:"slang"},
+{t:"Мать / Мамка",d:"Системная (материнская) плата компьютера.",c:"slang"},
+{t:"Видяха",d:"Графический процессор, видеокарта.",c:"slang"},
+{t:"Оператива",d:"Оперативная память (ОЗУ / RAM).",c:"slang"},
+{t:"Винт",d:"Жесткий диск (HDD).",c:"slang"},
+{t:"Плата-макетка",d:"Макетная плата для быстрого прототипирования схем.",c:"slang"},
+{t:"Прошивка",d:"Микропрограмма, внедренная в память микроконтроллера.",c:"slang"},
+{t:"Залить код",d:"Запрограммировать контроллер или загрузить ПО на сервер.",c:"slang"},
+{t:"Дрова",d:"Драйверы устройств, необходимые для работы железа.",c:"slang"},
+{t:"Ось",d:"Операционная система (Windows, Linux, macOS).",c:"slang"},
+{t:"Пин",d:"Отдельный металлический контакт или вывод компонента.",c:"slang"},
+{t:"Пыхнуть",d:"Выйти из строя в результате короткого замыкания (с дымом).",c:"slang"},
+{t:"Сопли",d:"Неаккуратный монтаж проводов или плохая пайка в схеме.",c:"slang"},
+{t:"Кондёр",d:"Электрический конденсатор.",c:"slang"},
+{t:"Резик",d:"Электрический резистор.",c:"slang"},
+{t:"Питальник",d:"Блок питания компьютера или узел питания на плате.",c:"slang"},
+{t:"Логи",d:"Журналы системных событий, текстовые файлы отчетов.",c:"slang"},
+{t:"Админить",d:"Заниматься системным администрированием и настройкой ОС.",c:"slang"},
+{t:"Пинговать",d:"Проверять доступность сетевого узла; выходить на связь.",c:"slang"},
+{t:"Упасть",d:"Прекратить работу вследствие сбоя (о сервере, сети).",c:"slang"},
+{t:"Краш",d:"Внезапный аварийный останов программы или системы.",c:"slang"},
+{t:"Брик",d:"Приведение устройства в нерабочее состояние из-за сбоя прошивки.",c:"slang"},
+{t:"Дебажить",d:"Искать и устранять аппаратные ошибки или баги в коде.",c:"slang"},
+{t:"Пушить",d:"Операция отправки изменений кода в репозиторий Git.",c:"slang"},
+{t:"Локалка",d:"Локальная вычислительная сеть (LAN).",c:"slang"},
+{t:"Конфиг",d:"Текстовый конфигурационный файл с настройками.",c:"slang"},
+{t:"Синий экран",d:"Критическая ошибка ядра ОС Windows (BSOD).",c:"slang"},
+{t:"Линь",d:"Операционная система семейства Linux.",c:"slang"},
+{t:"Гига",d:"Один гигабит в секунду или один гигабайт памяти.",c:"slang"},
+{t:"Патчкорд",d:"Сетевой кабель, обжатый разъемами RJ-45.",c:"slang"},
+{t:"Обжать кабель",d:"Смонтировать коннекторы на сетевой провод кримпером.",c:"slang"},
+{t:"Бэкдор",d:"Скрытый дефект в ПО, позволяющий получить доступ в обход правил.",c:"slang"},
+{t:"Накатить",d:"Установить обновление ПО, новую ОС или бэкап.",c:"slang"},
+{t:"Рут",d:"Учетная запись суперпользователя с абсолютными правами.",c:"slang"},
+{t:"Свитч",d:"Сетевой коммутатор.",c:"slang"},
+{t:"Троттлинг",d:"Снижение частоты процессора для защиты от перегрева.",c:"slang"},
+{t:"Хордварный сброс",d:"Жесткая перезагрузка замыканием вывода Reset на землю.",c:"slang"},
+{t:"Юзер",d:"Конечный пользователь компьютерной системы.",c:"slang"},
+{t:"Ворклоад",d:"Уровень текущей вычислительной нагрузки на аппаратную часть.",c:"slang"}
+];
+let filterActive = 'all'; let chosenLetter = '';
+const grid = document.getElementById('glossaryGrid');
+const searchField = document.getElementById('termSearch');
+const emptyState = document.getElementById('emptyState');
+function buildAlphabet() {
+    const letters = [...new Set(dataset.map(item => item.t.charAt(0).toUpperCase()))].sort();
+    const nav = document.getElementById('alphabetBar');
+    let clearBtn = document.createElement('button'); clearBtn.className = 'letter-btn';
+    clearBtn.innerText = '[СБРОС]'; clearBtn.onclick = () => { chosenLetter = ''; updateList(); };
+    nav.appendChild(clearBtn);
+    letters.forEach(l => {
+        if(/[А-ЯA-Z]/.test(l)) { 
+            let btn = document.createElement('button'); btn.className = 'letter-btn';
+            btn.innerText = l; btn.onclick = () => { chosenLetter = l; updateList(); };
+            nav.appendChild(btn);
+        }
+    });
+}
+function updateList() {
+    grid.innerHTML = ''; const searchVal = searchField.value.toLowerCase().trim();
+    const filtered = dataset.filter(item => {
+        const matchTab = filterActive === 'all' || item.c === filterActive;
+        const matchSearch = item.t.toLowerCase().includes(searchVal) || item.d.toLowerCase().includes(searchVal);
+        const matchLetter = chosenLetter === '' || item.t.toUpperCase().startsWith(chosenLetter);
+        return matchTab && matchSearch && matchLetter;
+    });
+    if(filtered.length === 0) { emptyState.style.display = 'block'; } else {
+        emptyState.style.display = 'none';
+        filtered.forEach(item => {
+            const node = document.createElement('div');
+            node.className = `cyber-card ${item.c === 'slang' ? 'slang-card' : ''}`;
+            node.innerHTML = `<div class="card-header"><span class="term-title">${item.t}</span><span class="tag ${item.c === 'tech' ? 'tag-tech' : 'tag-slang'}">${item.c === 'tech' ? 'sys_pro' : 'usr_slang'}</span></div><div class="term-desc">${item.d}</div>`;
+            grid.appendChild(node);
+        });
+    }
+}
+function changeMode(type, element) {
+    filterActive = type; document.querySelectorAll('.btn-mode').forEach(b => b.classList.remove('active'));
+    element.classList.add('active'); updateList();
+}
+searchField.addEventListener('input', () => { chosenLetter = ''; updateList(); });
+buildAlphabet(); updateList();
+</script>
+</body>
+</html>
